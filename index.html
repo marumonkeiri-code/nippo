@@ -2232,6 +2232,10 @@ function openBuppin(){scr("buppin");setTitle("物品管理");$("menu").hidden=tr
 const HLS="tehai_pin",HKIKAI=["No.1","No.３","No.7","No.8","No.11","No.13","No.16","No.21","No.23","SCX900","RT-200","650TLX","センター","下見"],HKUBUN=["現","出","残","土場","前入","帰省","講習","休"];
 let HPIN="",hStarted=false,hDirty=false;
 function hSel(opts,v,label){const s=document.createElement("select");s.setAttribute("aria-label",label);s.add(new Option("（なし）",""));opts.forEach(o=>s.add(new Option(o,o)));if(v&&!opts.includes(v))s.add(new Option(v,v));s.value=v||"";return s}
+// 従業員リストを読み直す（kintoneに人や業者を足したあと、アプリを開いたままでも選べるようにする）
+let hNamesAt=Date.now();
+function hNamesFresh(){hNamesAt=Date.now();return callApi0("getMaster",[PIN]).then(M=>{MASTER=M;NAMES=M.names;
+  document.querySelectorAll("#tehai select.hname").forEach(s=>{const have=new Set([...s.options].map(o=>o.value));NAMES.forEach(n=>{if(!have.has(n))s.add(new Option(n,n))})});hMark()},()=>{})}
 function hMark(){document.querySelectorAll("#tehai select.hname").forEach(s=>{if(s._btn)s._btn.classList.toggle("hbad",!!s.value&&!NAMES.includes(s.value))})}
 function hPerson(list,p,withY){const row=document.createElement("div");row.className="yrow";const w=document.createElement("div");w.className="v";
   const s=document.createElement("select");s.className="hname";s.setAttribute("aria-label","名前");s.add(new Option("",""));NAMES.forEach(n=>s.add(new Option(n,n)));w.appendChild(s);row.appendChild(w);list.appendChild(row);nameBtn(s,"名前");if(p&&p.n)setSel(s,p.n);
@@ -2291,8 +2295,9 @@ function hPhotoDate(pd,cur){const m=/(\d{1,2})-(\d{1,2})$/.exec(String(pd||""));
   [y-1,y,y+1].forEach(yy=>{const t=new Date(Date.UTC(yy,Number(m[1])-1,Number(m[2])));if(t.getUTCMonth()!==Number(m[1])-1)return;const g=Math.abs(t-c)/864e5;if(g<bd){bd=g;best=t.toISOString().slice(0,10)}});
   return bd<=60?best:""}
 async function hPhoto(file){let b64;try{b64=await hShrink(file)}catch(e){return boxMsg("hconfirm",esc(e.message))}
-  hPic(b64);hDirty=true;
+  hPic(b64);hDirty=true;if(Date.now()-hNamesAt>120000)hNamesFresh();
   google.script.run.withSuccessHandler(d=>{hFill(d);hDirty=true;
+      if((d.rows||[]).some(r=>(r.people||[]).some(p=>p.n&&!NAMES.includes(p.n)))||(d.yasumi||[]).some(n=>n&&!NAMES.includes(n)))hNamesFresh();
       const nd=hPhotoDate(d.date,$("hday").value);let note="";
       if(nd&&nd!==$("hday").value){$("hday").value=nd;$("hday").dataset.v=nd;note="（写真の日付に合わせて、日付を"+hMD(nd)+"に変えました。この日の手配帳がもう登録してあれば、登録すると上書きされます）"}
       else if(d.date&&!nd)note="（写真の日付「"+esc(d.date)+"」が選んでいる日から離れているので、日付は変えていません。合っているか確かめてください）";
@@ -2307,7 +2312,7 @@ function hStart(){if(!NAMES.length&&MASTER)NAMES=MASTER.names;
   $("hsave").addEventListener("click",hSave);$("tehai").addEventListener("input",()=>{hDirty=true});window.__hsched=()=>{hDirty=true;hMark()};
   $("hpinform").addEventListener("submit",e=>{e.preventDefault();HPIN=$("hpin").value.trim();hLoad(true)});
   HPIN=lsGet(HLS);if(HPIN)hLoad(true);else{$("hpinbox").hidden=false;$("hmainbox").hidden=true}}
-function openTehai(){scr("tehai");setTitle("人員手配帳");$("menu").hidden=true;$("tehai").hidden=false;if(!hStarted){hStarted=true;hStart()}else if(HPIN)$("hsavebar").hidden=false;window.scrollTo(0,0)}
+function openTehai(){scr("tehai");setTitle("人員手配帳");$("menu").hidden=true;$("tehai").hidden=false;if(!hStarted){hStarted=true;hStart()}else if(HPIN)$("hsavebar").hidden=false;if(PIN&&Date.now()-hNamesAt>120000)hNamesFresh();window.scrollTo(0,0)}
 function openTenken(){scr("tenken");setTitle("始業前点検");$("menu").hidden=true;$("tenken").hidden=false;$("tsavebar").hidden=false;if(!tStarted){tStarted=true;tStart(MASTER)}window.scrollTo(0,0)}
 // ---- 画面の切り替え ----
 let MASTER=null,nippoStarted=false,jikoStarted=false;
