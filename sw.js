@@ -1,11 +1,12 @@
 // 作業日報アプリ：画面を端末に保存して、電波が弱くても開けるようにする
-const CACHE = 'nippo-v14';
+const CACHE = 'nippo-v15';
+const BADGE_CACHE = 'nippo-badge';
 const FILES = ['./', './index.html', './manifest.json', './icon-192.png', './icon-512.png', './apple-touch-icon.png'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting()));
 });
 self.addEventListener('activate', e => {
-  e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim()));
+  e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE && k !== BADGE_CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim()));
 });
 self.addEventListener('fetch', e => {
   const u = new URL(e.request.url);
@@ -43,7 +44,16 @@ async function pushShow(e) {
     const open = String(m.open || '');
     await self.registration.showNotification(String(m.title || '丸門アプリ'), {body: String(m.body || ''), icon: ICON, badge: ICON, tag: open || 'info', renotify: true, data: {open: open}});
   }
+  await badgePut(Math.min(99, (await badgeGet()) + list.length), true);
 }
+// アプリのアイコンの数字：通知が来るたびに1つ足す。アプリを開くと、画面が正しい数（未読のチャット＋承認待ち）に直す
+async function badgeGet() { try { const c = await caches.open(BADGE_CACHE); const r = await c.match('./__badge'); return r ? Number(await r.text()) || 0 : 0; } catch (e) { return 0; } }
+async function badgePut(n, show) {
+  try { const c = await caches.open(BADGE_CACHE); await c.put('./__badge', new Response(String(n))); } catch (e) {}
+  // 画面から数を受け取ったときは覚えるだけ（アイコンの数字は画面が自分で出している）。通知が来たときだけ、ここでアイコンの数字を変える
+  if (show) try { if (self.navigator && self.navigator.setAppBadge) { if (n) await self.navigator.setAppBadge(n); else await self.navigator.clearAppBadge(); } } catch (e) {}
+}
+self.addEventListener('message', e => { if (e.data && typeof e.data.badge === 'number') e.waitUntil(badgePut(e.data.badge)); });
 self.addEventListener('push', e => { e.waitUntil(pushShow(e)); });
 self.addEventListener('notificationclick', e => {
   e.notification.close();

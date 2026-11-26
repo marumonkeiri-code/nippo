@@ -387,7 +387,7 @@ body{padding-top:0}
 .viewtgl{margin-left:auto;font:inherit;font-size:12px;border:1px solid var(--hair);background:var(--sheet);color:var(--muted);border-radius:12px;padding:4px 10px;cursor:pointer}
 /* チャット広場 */
 .mbtn.chat .mi{background:linear-gradient(145deg,#19a593,#0f7a6c)}
-.mbtn.unread .mi{position:relative}.mbtn.unread .mi::after{content:"";position:absolute;top:-4px;right:-4px;width:16px;height:16px;border-radius:50%;background:#e23b3b;border:2px solid var(--sheet)}
+.mbtn.unread .mi{position:relative}.mbtn.unread .mi::after{content:attr(data-n);position:absolute;top:-6px;right:-6px;min-width:20px;height:20px;box-sizing:border-box;padding:0 4px;border-radius:10px;background:#e23b3b;border:2px solid var(--sheet);color:#fff;font-size:11px;font-weight:700;line-height:16px;text-align:center;letter-spacing:0}
 #chat{display:flex;flex-direction:column;gap:10px;padding-bottom:150px}#chat[hidden]{display:none!important}
 .chwho{margin-left:auto;font-size:13px;color:var(--muted)}
 .chmore{display:block;margin:0 auto 6px}
@@ -2002,7 +2002,7 @@ function chRender(){const box=$("ch_list");box.innerHTML="";let day="";
   CH.msgs.forEach(m=>{const dy=chDay(m.time);if(dy!==day){day=dy;const s=document.createElement("div");s.className="chday";s.textContent=dy;box.appendChild(s)}box.appendChild(chMsgEl(m))});if(CH.pend)box.appendChild(chMsgEl(CH.pend))}
 function chBottom(){window.scrollTo(0,document.documentElement.scrollHeight)}
 function chNear(){return window.innerHeight+window.scrollY>=document.documentElement.scrollHeight-160}
-function chSeen(){if(CH.last){lsSet(CH_SEEN,String(CH.last));$("goChat").classList.remove("unread")}}
+function chSeen(){if(CH.last){lsSet(CH_SEEN,String(CH.last));BADGE.chat=0;badgeSet()}}
 function chFirst(){chNote("");$("ch_list").innerHTML='<p class="hint" style="text-align:center;padding:30px 10px">読み込んでいます…</p>';
   chApi("chatList",[0,0]).then(r=>{CH.me=r.me;CH.msgs=r.msgs;CH.last=r.last;$("ch_who").textContent=r.me.name+" さん";$("ch_more").hidden=!r.more;chShowRoom();chRender();chBottom();chSeen();chPoll();chPushState()},e=>{$("ch_list").innerHTML="";const m=(e&&e.message)||String(e);if(m==="CHAT_LOGIN")return chFail(e);$("ch_login").hidden=true;chNote(esc(m)+'<div class="draftbtns"><button type="button" class="sub" id="chretry">もう一度読み込む</button></div>');$("chretry").addEventListener("click",chFirst)})}
 function chPoll(){chStop();if(!CH.open)return;CH.timer=setTimeout(chTick,CH_GAS?8000:3000)}
@@ -2054,7 +2054,16 @@ function openChat(){scr("chat");setTitle("チャット広場");$("menu").hidden=
   if(CH.me){chShowRoom();chRender();chBottom();chStop();chTick()}else chFirst()}
 function chLeave(){CH.open=false;chStop()}
 function chPeek(){const g=$("goChat");if(!g||!chTok()||Date.now()-CH.peekAt<60000)return;CH.peekAt=Date.now();
-  chApi("chatPeek").then(last=>{g.classList.toggle("unread",Number(last)>Number(lsGet(CH_SEEN)||0))},()=>{})}
+  chApi("chatPeek").then(last=>{const seen=Number(lsGet(CH_SEEN)||0);BADGE.chat=Number(last)>seen?(seen?Math.min(99,Number(last)-seen):1):0;badgeSet()},()=>{})}
+// ---- アプリのアイコンとメニューに出す数字：まだ読んでいないチャット＋自分の承認待ちの旅費精算 ----
+const BADGE={chat:0,appr:0,at:0};
+function badgeSet(){const n=Math.min(99,BADGE.chat+BADGE.appr);
+  try{if("setAppBadge" in navigator){if(n)navigator.setAppBadge(n).catch(()=>{});else navigator.clearAppBadge().catch(()=>{})}}catch(e){}
+  try{if(navigator.serviceWorker&&navigator.serviceWorker.controller)navigator.serviceWorker.controller.postMessage({badge:n})}catch(e){}
+  [["goChat",BADGE.chat],["goKeihi",BADGE.appr]].forEach(([id,c])=>{const b=$(id);if(!b)return;b.classList.toggle("unread",c>0);const mi=b.querySelector(".mi");if(mi)mi.dataset.n=c>0?String(c):""})}
+function badgeRefresh(){if(!PIN||!chTok()||Date.now()-BADGE.at<15000)return;BADGE.at=Date.now();
+  fetch(KH_API+"/me",{headers:{Authorization:"Bearer "+chTok()}}).then(r=>r.ok?r.json():null).then(j=>{if(j&&j.ok){BADGE.appr=j.approver?Number(j.approve_n)||0:0;badgeSet()}},()=>{})}
+document.addEventListener("visibilitychange",()=>{if(!document.hidden&&PIN&&!$("menu").hidden){CH.peekAt=0;chPeek();badgeRefresh()}});
 // チャット広場の通知（ホーム画面に入れたアプリで「通知を受け取る」を押した人へ、新しい書き込みを知らせる）
 try{const o=new URLSearchParams(location.search).get("open");if(o){if(o==="keihi_approve"){window.KH_GOAPPR=true;sessionStorage.setItem("screen","keihi")}else if(o==="chat")sessionStorage.setItem("screen","chat");history.replaceState(null,"",location.pathname)}}catch(e){}
 // 通知を押して開いたとき：chat＝チャット広場、keihi_approve＝旅費精算の承認の画面
@@ -2424,7 +2433,7 @@ function wStart(){
   wLockPaint();wLoad()}
 function openWire(){scr("wire");setTitle("ワイヤ管理");$("menu").hidden=true;$("wire").hidden=false;if(!wStarted){wStarted=true;wStart()}else wLoad();window.scrollTo(0,0)}
 (function(){const m=document.getElementById("menu"),b=document.getElementById("viewtgl");function ap(){const g=lsGet("menu_view")!=="list";m.classList.toggle("grid",g);b.textContent=g?"説明つきで見る":"アイコンで見る"}b.addEventListener("click",()=>{lsSet("menu_view",lsGet("menu_view")==="list"?"grid":"list");ap()});ap()})();
-function showMenu(){scr("");setTitle("丸門アプリ");["app","savebar","jiko","jsavebar","kakunin","ksavebar","tenken","tsavebar","yukyu","ysavebar","denpyo","dsavebar","buppin","tehai","hsavebar","wire","wsheet","listbox","done","keihi","khsavebar","getsurei","msavebar","kiju","kjsavebar","chat","chbar"].forEach(i=>$(i).hidden=true);window.KH_GOAPPR=false;chLeave();chPeek();chPushState();$("menu").hidden=false;window.scrollTo(0,0)}
+function showMenu(){scr("");setTitle("丸門アプリ");["app","savebar","jiko","jsavebar","kakunin","ksavebar","tenken","tsavebar","yukyu","ysavebar","denpyo","dsavebar","buppin","tehai","hsavebar","wire","wsheet","listbox","done","keihi","khsavebar","getsurei","msavebar","kiju","kjsavebar","chat","chbar"].forEach(i=>$(i).hidden=true);window.KH_GOAPPR=false;chLeave();chPeek();badgeRefresh();chPushState();$("menu").hidden=false;window.scrollTo(0,0)}
 function openNippo(){scr("nippo");setTitle("作業日報");$("menu").hidden=true;$("app").hidden=false;$("savebar").hidden=false;if(!nippoStarted){nippoStarted=true;start(MASTER)}window.scrollTo(0,0)}
 function openJiko(){scr("jiko");setTitle("事故・トラブル報告");$("menu").hidden=true;$("jiko").hidden=false;$("jsavebar").hidden=false;if(!jikoStarted){jikoStarted=true;startJiko(MASTER)}window.scrollTo(0,0)}
 (function(){const d=new Date();const w="日月火水木金土"[d.getDay()];$("today").textContent=(d.getMonth()+1)+"月"+d.getDate()+"日（"+w+"）"})();
