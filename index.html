@@ -1005,6 +1005,16 @@ body{padding-top:0}
     </div>
     <div class="pfoot"><button type="button" class="sub" id="kjpclose">閉じる</button><button type="button" class="save" id="kjpok" style="background:#6d4c9f">記録する</button></div>
   </div></div>
+  <div class="picker" id="pwbox" hidden><div class="pbox" role="dialog" aria-label="パスワードを決め直す">
+    <div class="phead" style="flex-direction:column;align-items:flex-start;gap:2px"><b>パスワードを決め直してください</b><small style="color:var(--muted)">丸門ポータル（旅費精算・チャット広場）のパスワードです。はじめに配ったものから、自分だけが知っているものに変えてください。</small></div>
+    <div class="kjform">
+      <label>新しいパスワード（8文字以上・英字と数字を両方入れる）<input type="password" id="pw_new" autocomplete="new-password" autocapitalize="off" spellcheck="false"></label>
+      <label>もう一度（確認）<input type="password" id="pw_new2" autocomplete="new-password" autocapitalize="off" spellcheck="false"></label>
+      <label style="flex-direction:row;align-items:center;gap:8px;font-size:14px"><input type="checkbox" id="pw_show" style="width:auto">パスワードを表示する</label>
+      <p id="pw_msg" style="color:var(--danger);font-size:14px;margin:0" role="alert"></p>
+    </div>
+    <div class="pfoot" style="display:flex;gap:8px;justify-content:flex-end"><button type="button" class="sub" id="pw_later">あとで</button><button type="button" class="save" id="pw_ok">変える</button></div>
+  </div></div>
   <div id="kjview" class="mview" hidden><div class="mvbar"><span>送られるPDFの内容です</span><button type="button" class="sub" id="kjvclose">閉じる</button></div><div class="mvscroll" id="kjvscroll"><div class="mvwrap"><iframe id="kjviewf" title="交換管理表のプレビュー"></iframe></div></div></div>
   <div id="chat" hidden>
     <div class="topbar"><button type="button" class="backbtn" id="chback">← メニュー</button><span class="chwho" id="ch_who"></span></div>
@@ -1229,7 +1239,7 @@ function khView(v){KH.view=v;["kh_login","kh_home","kh_slip","kh_item","kh_appr"
   if(v==="appr"){btn("差し戻し","red",()=>khAct("差戻"));btn("承認","blue",()=>khAct("承認"))}
   window.scrollTo(0,0)}
 function khShowLogin(m){khView("login");$("kh_loginmsg").textContent=m||""}
-function khLoad(then){return khFetch("/me").then(j=>{if(!j.ok){if(KH.tok){khShowLogin(j.error)}return}KH.meta=j;khSetup();if(then)then();else if(window.KH_GOAPPR){window.KH_GOAPPR=false;khOpenAppr()}else{khView("home");khPaintHome()}})}
+function khLoad(then){return khFetch("/me").then(j=>{if(!j.ok){if(KH.tok){khShowLogin(j.error)}return}KH.meta=j;khSetup();if(j.must_change_password)pwAsk();if(then)then();else if(window.KH_GOAPPR){window.KH_GOAPPR=false;khOpenAppr()}else{khView("home");khPaintHome()}})}
 function khSetup(){const m=KH.meta;$("kh_who").textContent=m.name+" さん";$("kh_payer").textContent=m.name;
   const ks=$("kh_kind");ks.innerHTML='<option value="">選んでください</option>';let g="",og=null;[...m.kinds].sort((a,b)=>(a[1]==="旅費"?0:1)-(b[1]==="旅費"?0:1)).forEach(([k,gr,d])=>{if(gr!==g){g=gr;og=document.createElement("optgroup");og.label=gr==="旅費"?"旅費（交通費・宿泊・出張費）":"経費（買い物・交際費など）";ks.appendChild(og)}og.appendChild(new Option(k+(d?"　…"+d:""),k))});
   const bs=$("kh_bumon");bs.innerHTML="";(m.bumon||[]).forEach(([c,n])=>bs.add(new Option(n+"（"+c+"）",c)));if(!(m.bumon||[]).length)bs.add(new Option("（名簿の部門）",""));
@@ -2061,8 +2071,27 @@ function badgeSet(){const n=Math.min(99,BADGE.chat+BADGE.appr);
   try{if("setAppBadge" in navigator){if(n)navigator.setAppBadge(n).catch(()=>{});else navigator.clearAppBadge().catch(()=>{})}}catch(e){}
   try{if(navigator.serviceWorker&&navigator.serviceWorker.controller)navigator.serviceWorker.controller.postMessage({badge:n})}catch(e){}
   [["goChat",BADGE.chat],["goKeihi",BADGE.appr]].forEach(([id,c])=>{const b=$(id);if(!b)return;b.classList.toggle("unread",c>0);const mi=b.querySelector(".mi");if(mi)mi.dataset.n=c>0?String(c):""})}
+// ---- ポータルのパスワードの決め直し：ポータルが「決め直しが必要」と返したら、次に開いたときに聞く ----
+let PW_ASKED=false;
+function pwAsk(){if(PW_ASKED||!chTok())return;PW_ASKED=true;const b=$("pwbox");if(!b)return;
+  if(!b.dataset.on){b.dataset.on="1";
+    $("pw_show").addEventListener("change",e=>{const t=e.target.checked?"text":"password";$("pw_new").type=t;$("pw_new2").type=t});
+    $("pw_later").addEventListener("click",()=>{b.hidden=true});
+    $("pw_ok").addEventListener("click",pwSave)}
+  $("pw_new").value="";$("pw_new2").value="";$("pw_msg").textContent="";b.hidden=false}
+function pwSave(){const a=$("pw_new").value,c=$("pw_new2").value,m=$("pw_msg"),btn=$("pw_ok");
+  if(a.length<8){m.textContent="8文字以上にしてください。";return}
+  if(!/[A-Za-z]/.test(a)||!/[0-9]/.test(a)){m.textContent="英字と数字を両方入れてください。";return}
+  if(a!==c){m.textContent="2つのパスワードが同じではありません。もう一度入れてください。";return}
+  btn.disabled=true;m.textContent="";
+  fetch(KH_API+"/password",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+chTok()},body:JSON.stringify({new_password:a})})
+    .then(r=>r.json().catch(()=>null).then(j=>({r,j})))
+    .then(({r,j})=>{btn.disabled=false;
+      if(j&&j.ok){if(j.token){lsSet(KH_LS,j.token);try{KH.tok=j.token}catch(x){}}$("pwbox").hidden=true;$("pw_new").value="";$("pw_new2").value="";alert("パスワードを変えました。次にログインするときは、新しいパスワードを入れてください。");return}
+      m.textContent=(j&&j.error)||(r.status===404?"まだパスワードを変える準備ができていません。「あとで」を押して、そのままお使いください。":"パスワードを変えられませんでした。少し待ってからもう一度試してください。")},
+      ()=>{btn.disabled=false;m.textContent="丸門ポータルにつながりません（電波を確かめてください）。"})}
 function badgeRefresh(){if(!PIN||!chTok()||Date.now()-BADGE.at<15000)return;BADGE.at=Date.now();
-  fetch(KH_API+"/me",{headers:{Authorization:"Bearer "+chTok()}}).then(r=>r.ok?r.json():null).then(j=>{if(j&&j.ok){BADGE.appr=j.approver?Number(j.approve_n)||0:0;badgeSet()}},()=>{})}
+  fetch(KH_API+"/me",{headers:{Authorization:"Bearer "+chTok()}}).then(r=>r.ok?r.json():null).then(j=>{if(j&&j.ok){BADGE.appr=j.approver?Number(j.approve_n)||0:0;badgeSet();if(j.must_change_password)pwAsk()}},()=>{})}
 document.addEventListener("visibilitychange",()=>{if(!document.hidden&&PIN&&!$("menu").hidden){CH.peekAt=0;chPeek();badgeRefresh()}});
 // チャット広場の通知（ホーム画面に入れたアプリで「通知を受け取る」を押した人へ、新しい書き込みを知らせる）
 try{const o=new URLSearchParams(location.search).get("open");if(o){if(o==="keihi_approve"){window.KH_GOAPPR=true;sessionStorage.setItem("screen","keihi")}else if(o==="chat")sessionStorage.setItem("screen","chat");history.replaceState(null,"",location.pathname)}}catch(e){}
