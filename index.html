@@ -547,6 +547,8 @@ body{padding-top:0}
 /* ---- 旅費精算（HRMOS経費のような作り） ---- */
 #keihi .kh-pad{padding:12px}
 #keihi .kh-who{font-size:13px;color:var(--muted);text-align:right;margin:2px 4px 6px}
+.kh-for{display:flex;align-items:center;gap:8px;margin:0 4px 8px;font-size:14px}.kh-for label{flex:none;color:var(--muted)}.kh-for select{flex:1;font:inherit;font-size:16px;padding:8px;border:1px solid var(--hair);border-radius:8px;background:var(--sheet);color:var(--fg)}
+.kh-fornote{margin:0 4px 10px;padding:10px 12px;border-radius:10px;background:#fff4dc;border:1px solid #e8c77a;color:#6b4a00;font-size:14px;font-weight:700}
 #keihi .kh-h{font-size:19px;font-weight:800;margin:16px 4px 8px}#keihi .kh-h small{display:block;font-size:12px;font-weight:400;color:var(--muted);margin-top:2px}
 #keihi .kh-card{background:var(--sheet);border:1px solid var(--hair);border-radius:16px;overflow:hidden;box-shadow:var(--shadow)}
 #keihi .kh-sec{margin-bottom:12px}
@@ -795,6 +797,8 @@ body{padding-top:0}
     <!-- ホーム -->
     <div id="kh_home" hidden>
       <div class="kh-who" id="kh_who"></div>
+      <div class="kh-for" id="kh_forbox" hidden><label for="kh_for">申請する人</label><select id="kh_for" aria-label="申請する人"></select></div>
+      <div class="kh-fornote" id="kh_fornote" hidden></div>
       <div id="kh_apprbox" hidden><div class="kh-h">あなたの対応待ち</div>
         <div class="kh-card"><div class="kh-row" id="kh_goappr" style="cursor:pointer"><span>承認待ちの申請</span><span class="kh-n" id="kh_apprn" style="background:#c2410c">0</span></div></div></div>
       <div class="kh-h">進行中</div>
@@ -1221,13 +1225,16 @@ function lsGet(k){try{return localStorage.getItem(k)||""}catch(e){return ""}}
 function lsSet(k,v){try{localStorage.setItem(k,v)}catch(e){}}
 // ---- 旅費精算（HRMOS経費のような作り）：明細を仮登録して、まとめて承認依頼。データと写真は丸門ポータルへ ----
 const KH_API="https://marumon-portal.com/api/keihi";const KH_LS="keihi_token";
-let KH={tok:"",meta:null,view:"",edit:null,blobs:[],read:null,started:false};
+let KH={tok:"",meta:null,view:"",edit:null,blobs:[],read:null,started:false,for:"",forName:"",users:null};
 const KH_ROUTE=["電車・バス","タクシー","高速道路","ガソリン（距離）"];
 const KH_ST={"申請中":"s1","差戻":"s2","承認":"s3","精算済":"s4"};
 const khEsc=t=>String(t==null?"":t).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const khYen=n=>"¥"+Number(n||0).toLocaleString();
+// 代理申請：ほかの人の分を出すときは as_uid=その人の利用者番号 を付ける（承認・ログインなどには付けない）
+const KH_SELF_ONLY=/^\/(approve|login|logout|password|users)/;
 function khFetch(path,opt){opt=opt||{};opt.headers=Object.assign({},opt.headers||{},KH.tok?{Authorization:"Bearer "+KH.tok}:{});
-  return fetch(KH_API+path,opt).then(r=>r.json().catch(()=>({ok:false,error:"丸門ポータルから返事がありません（ポータルを起動し直してください）"})).then(j=>{if(r.status===403&&j&&j.must_change_password){pwAsk(true)}if(r.status===401&&path!=="/login"){KH.tok="";lsSet(KH_LS,"");khShowLogin("もう一度ログインしてください")}return j}))
+  const url=KH_API+path+(KH.for&&!KH_SELF_ONLY.test(path)?(path.includes("?")?"&":"?")+"as_uid="+encodeURIComponent(KH.for):"");
+  return fetch(url,opt).then(r=>r.json().catch(()=>({ok:false,error:"丸門ポータルから返事がありません（ポータルを起動し直してください）"})).then(j=>{if(r.status===403&&j&&j.must_change_password){pwAsk(true)}if(r.status===401&&path!=="/login"){KH.tok="";lsSet(KH_LS,"");khShowLogin("もう一度ログインしてください")}return j}))
   .catch(()=>({ok:false,error:"丸門ポータルにつながりません（電波を確かめてください）"}))}
 function khView(v){KH.view=v;["kh_login","kh_home","kh_slip","kh_item","kh_appr"].forEach(i=>$(i).hidden=i!=="kh_"+v);
   $("khback").textContent=v==="home"||v==="login"?"← メニュー":"← 戻る";
@@ -1240,14 +1247,24 @@ function khView(v){KH.view=v;["kh_login","kh_home","kh_slip","kh_item","kh_appr"
   window.scrollTo(0,0)}
 function khShowLogin(m){khView("login");$("kh_loginmsg").textContent=m||""}
 function khLoad(then){return khFetch("/me").then(j=>{if(!j.ok){if(KH.tok){khShowLogin(j.error)}return}KH.meta=j;khSetup();if(j.must_change_password)pwAsk(!!j.must_change_required);if(then)then();else if(window.KH_GOAPPR){window.KH_GOAPPR=false;khOpenAppr()}else{khView("home");khPaintHome()}})}
-function khSetup(){const m=KH.meta;$("kh_who").textContent=m.name+" さん";$("kh_payer").textContent=m.name;
+function khSetup(){const m=KH.meta;$("kh_who").textContent=KH.for?(KH.selfName||"")+" さん（"+m.name+" さんの代理）":m.name+" さん";$("kh_payer").textContent=m.name;
   const ks=$("kh_kind");ks.innerHTML='<option value="">選んでください</option>';let g="",og=null;[...m.kinds].sort((a,b)=>(a[1]==="旅費"?0:1)-(b[1]==="旅費"?0:1)).forEach(([k,gr,d])=>{if(gr!==g){g=gr;og=document.createElement("optgroup");og.label=gr==="旅費"?"旅費（交通費・宿泊・出張費）":"経費（買い物・交際費など）";ks.appendChild(og)}og.appendChild(new Option(k+(d?"　…"+d:""),k))});
   const bs=$("kh_bumon");bs.innerHTML="";(m.bumon||[]).forEach(([c,n])=>bs.add(new Option(n+"（"+c+"）",c)));if(!(m.bumon||[]).length)bs.add(new Option("（名簿の部門）",""));
   const pm=$("kh_paym");pm.innerHTML="";(m.pay_methods||["本人立替","クレジット","会社現金"]).forEach(x=>pm.add(new Option(x,x)));
   const ns=$("kh_nitto");ns.innerHTML='<option value="">選ぶと金額が入ります</option>';(m.nitto||[]).forEach(([n,a])=>ns.add(new Option(n+"（"+Number(a).toLocaleString()+"円）",a)));
   const dl=$("kh_purps");dl.innerHTML="";(m.purposes||[]).forEach(p=>dl.appendChild(new Option(p)));
   const ds=$("kh_sites");ds.innerHTML="";(m.sites||[]).forEach(([k,n])=>ds.appendChild(new Option(k+" "+n,k)))}
-function khPaintHome(){const m=KH.meta;$("kh_apprbox").hidden=!m.approver;$("kh_apprn").textContent=m.approve_n||0;const c={};(m.items||[]).forEach(x=>c[x.status]=(c[x.status]||0)+1);
+// 代理申請の選択（サーバーが /users に答えたときだけ出す）
+function khForSetup(){if(KH.users!==null){khForPaint();return}KH.users=[];
+  khFetch("/users").then(j=>{if(j&&j.ok&&Array.isArray(j.users)){KH.users=j.users.filter(u=>u&&u.uid!=null&&u.name);khForPaint()}},()=>{})}
+function khForPaint(){const box=$("kh_forbox"),sel=$("kh_for");if(!KH.users||!KH.users.length||!KH.meta){box.hidden=true;return}
+  const me=String(KH.selfUid||"");
+  if(!sel.dataset.on){sel.dataset.on="1";sel.addEventListener("change",()=>{const u=KH.users.find(x=>String(x.uid)===sel.value);KH.for=u?String(u.uid):"";KH.forName=u?u.name:"";khLoad()})}
+  sel.innerHTML="";sel.add(new Option("自分（"+(KH.selfName||KH.meta.name)+"）",""));
+  KH.users.filter(u=>String(u.uid)!==me&&u.name!==(KH.selfName||"")).forEach(u=>sel.add(new Option(u.name+"（代理で申請）",String(u.uid))));
+  sel.value=KH.for||"";box.hidden=false}
+function khPaintHome(){const m=KH.meta;if(!KH.for){KH.selfName=m.name;KH.selfUid=m.uid}khForSetup();const fn=$("kh_fornote");fn.hidden=!KH.for;fn.textContent=KH.for?"いま "+(KH.forName||m.name)+" さんの分を代理で申請しています。承認と振込は "+(KH.forName||m.name)+" さんの分になります。":"";
+  $("kh_apprbox").hidden=!m.approver||!!KH.for;$("kh_apprn").textContent=m.approve_n||0;const c={};(m.items||[]).forEach(x=>c[x.status]=(c[x.status]||0)+1);
   const pr=$("kh_prog");pr.innerHTML="";[["承認待ち","申請中"],["差し戻し","差戻"],["承認済み（振込待ち）","承認"]].forEach(([l,s])=>{if(!c[s]&&s!=="申請中")return;
     const r=document.createElement("div");r.className="kh-row";r.innerHTML="<span>"+l+"</span><span class='kh-n'>"+(c[s]||0)+"</span>";pr.appendChild(r)});
   if(!c["申請中"]&&!c["差戻"]&&!c["承認"])pr.innerHTML='<div class="kh-row" style="justify-content:center;color:var(--muted)">進行中の申請はありません</div>';
@@ -1317,7 +1334,7 @@ function khSaveItem(){const v=i=>$(i).value.trim();if(!v("kh_kind")){alert("用�
 function khSubmitSlip(){const d=KH.meta.drafts||[];if(!d.length){alert("明細がありません。「＋」で明細を追加してください");return}
   if(!confirm(d.length+"件 "+khYen(d.reduce((a,x)=>a+(x.amount||0),0))+" を承認依頼してもよろしいですか？"))return;
   khFetch("/slip/submit",{method:"POST"}).then(j=>{if(!j.ok){alert(j.error);return}alert(j.msg);khLoad()})}
-function openKeihi(){scr("keihi");setTitle("旅費精算");$("menu").hidden=true;$("keihi").hidden=false;window.scrollTo(0,0);
+function openKeihi(){scr("keihi");setTitle("旅費精算");KH.for="";KH.forName="";$("menu").hidden=true;$("keihi").hidden=false;window.scrollTo(0,0);
   if(!KH.started){KH.started=true;
     $("kh_ph").addEventListener("change",async e=>{let first=null;for(const f of e.target.files){const b=await khShrink(f);KH.blobs.push(b);if(!first)first=b;const i=document.createElement("img");i.src=URL.createObjectURL(b);$("kh_thumbs").appendChild(i)}e.target.value="";if(first&&!KH.read)khRead(first)});
     $("kh_norc_l").addEventListener("click",e=>{e.preventDefault();$("kh_norc").hidden=false});
