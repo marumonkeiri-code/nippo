@@ -1288,7 +1288,7 @@ function khOpenAppr(){khView("appr");const box=$("kh_alist");box.innerHTML='<div
     if(!j.items.length){box.innerHTML='<div class="kh-card kh-pad" style="color:var(--muted);text-align:center">承認待ちの申請はありません</div>';return}
     const bn=c=>{const b=(KH.meta.bumon||[]).find(x=>x[0]===c);return b?b[1]:(c||"")};
     j.items.forEach(x=>{const e=document.createElement("div");e.className="kh-ap";
-      e.innerHTML="<label class='hd'><input type='checkbox' class='kh-chk' value='"+x.id+"' checked><div><b>"+khEsc(x.user_name)+"</b>　"+khEsc((x.date||"").replace(/-/g,"/"))+"<div class='amt'>"+khYen(x.amount)+"</div></div></label>"+
+      e.innerHTML="<label class='hd'><input type='checkbox' class='kh-chk' value='"+x.id+"' checked><div><b>"+khEsc(x.user_name)+"</b>"+(x.proxy_name?"<small style='color:#8a5a00'>（"+khEsc(x.proxy_name)+" さんが代理で申請）</small>":"")+"　"+khEsc((x.date||"").replace(/-/g,"/"))+"<div class='amt'>"+khYen(x.amount)+"</div></div></label>"+
         "<div class='kh-sub'>用件："+khEsc(x.kind)+"（"+khEsc(x.kamoku_name||"")+"）　部門："+khEsc(bn(x.bumon))+"<br>支払方法："+khEsc(x.pay_method||"本人立替")+(x.payee?"　発行元："+khEsc(x.payee):"")+
         (x.route_from||x.route_to?"<br>経路："+khEsc((x.route_from||"")+" → "+(x.route_to||""))+(x.roundtrip?"（往復）":""):"")+"<br>内容："+khEsc(x.purpose||"")+(x.no_receipt_reason?"<br>領収書なし："+khEsc(x.no_receipt_reason):"")+"</div>";
       if(x.photos){const b=document.createElement("button");b.type="button";b.className="phb";b.textContent="📷 領収書を見る（"+x.photos+"枚）";const ph=document.createElement("div");ph.className="ph";
