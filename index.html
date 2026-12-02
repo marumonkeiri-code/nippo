@@ -1246,7 +1246,7 @@ function khView(v){KH.view=v;["kh_login","kh_home","kh_slip","kh_item","kh_appr"
   if(v==="appr"){btn("差し戻し","red",()=>khAct("差戻"));btn("承認","blue",()=>khAct("承認"))}
   window.scrollTo(0,0)}
 function khShowLogin(m){khView("login");$("kh_loginmsg").textContent=m||""}
-function khLoad(then){return khFetch("/me").then(j=>{if(!j.ok){if(KH.tok){khShowLogin(j.error)}return}KH.meta=j;khSetup();if(j.must_change_password)pwAsk(!!j.must_change_required);if(then)then();else if(window.KH_GOAPPR){window.KH_GOAPPR=false;khOpenAppr()}else{khView("home");khPaintHome()}})}
+function khLoad(then){return khFetch("/me").then(j=>{if(!j.ok){if(KH.tok){khShowLogin(j.error)}return}KH.meta=j;if(!KH.for&&typeof BADGE!=="undefined"){BADGE.appr=j.approver?Number(j.approve_n)||0:0;BADGE.at=Date.now();badgeSet()}khSetup();if(j.must_change_password)pwAsk(!!j.must_change_required);if(then)then();else if(window.KH_GOAPPR){window.KH_GOAPPR=false;khOpenAppr()}else{khView("home");khPaintHome()}})}
 function khSetup(){const m=KH.meta;$("kh_paylbl").textContent=KH.for?"支払額（本人立替＝"+m.name+" さんに振り込む額）":"支払額（本人立替＝あなたに振り込む額）";$("kh_who").textContent=KH.for?(KH.selfName||"")+" さん（"+m.name+" さんの代理）":m.name+" さん";$("kh_payer").textContent=m.name;
   const ks=$("kh_kind");ks.innerHTML='<option value="">選んでください</option>';let g="",og=null;[...m.kinds].sort((a,b)=>(a[1]==="旅費"?0:1)-(b[1]==="旅費"?0:1)).forEach(([k,gr,d])=>{if(gr!==g){g=gr;og=document.createElement("optgroup");og.label=gr==="旅費"?"旅費（交通費・宿泊・出張費）":"経費（買い物・交際費など）";ks.appendChild(og)}og.appendChild(new Option(k+(d?"　…"+d:""),k))});
   const bs=$("kh_bumon");bs.innerHTML="";(m.bumon||[]).forEach(([c,n])=>bs.add(new Option(n+"（"+c+"）",c)));if(!(m.bumon||[]).length)bs.add(new Option("（名簿の部門）",""));
