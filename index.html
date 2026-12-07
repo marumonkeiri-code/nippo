@@ -1464,7 +1464,6 @@ function buildRecord(){
   const errs=[];const k=KOJI[$("koji").value];
   if(!k)errs.push("工事名を選んでください。");
   if(!$("sakusei").value)errs.push("作成者を選んでください。");
-  if(!$("ope").value)errs.push("オペレーターを選んでください。");
   if(!$("hiduke").value)errs.push("日付を入れてください。");
   const rec={日付:$("hiduke").value,号車番号:$("gouki").value,ルックアップ:$("sakusei").value,工事名:k?k[1]:""};
   const name=Object.fromEntries(KINDS.map(([a,b])=>[a,b]));
