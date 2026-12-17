@@ -947,7 +947,7 @@ body{padding-top:0}
     <div id="tconfirm" class="kconfirm" hidden></div>
   </div>
   <div id="getsurei" hidden>
-    <div class="topbar"><button type="button" class="backbtn" id="mback">← メニュー</button><button type="button" class="sub" id="mToTenken">始業前点検はこちら</button></div>
+    <div class="topbar"><button type="button" class="backbtn" id="mback">← メニュー</button></div>
     <div class="tkinds" id="mkinds"></div>
     <div class="sheet">
       <div class="title"><h1 id="mtitle">月例自主検査記録表</h1><span>丸門建設株式会社</span></div>
@@ -2483,14 +2483,14 @@ function showMenu(){scr("");setTitle("丸門アプリ");["app","savebar","jiko",
 function openNippo(){scr("nippo");setTitle("作業日報");$("menu").hidden=true;$("app").hidden=false;$("savebar").hidden=false;if(!nippoStarted){nippoStarted=true;start(MASTER)}window.scrollTo(0,0)}
 function openJiko(){scr("jiko");setTitle("事故・トラブル報告");$("menu").hidden=true;$("jiko").hidden=false;$("jsavebar").hidden=false;if(!jikoStarted){jikoStarted=true;startJiko(MASTER)}window.scrollTo(0,0)}
 (function(){const d=new Date();const w="日月火水木金土"[d.getDay()];$("today").textContent=(d.getMonth()+1)+"月"+d.getDate()+"日（"+w+"）"})();
-$("goWire").addEventListener("click",openWire);$("goKeihi").addEventListener("click",openKeihi);$("goNippo").addEventListener("click",openNippo);$("goKakunin").addEventListener("click",openKakunin);$("goGetsurei").addEventListener("click",openGetsurei);$("goKiju").addEventListener("click",openKiju);$("goChat").addEventListener("click",openChat);$("chback").addEventListener("click",showMenu);$("kjback").addEventListener("click",showMenu);$("mToTenken").addEventListener("click",openTenken);$("mback").addEventListener("click",showMenu);$("tback").addEventListener("click",showMenu);$("kback").addEventListener("click",showMenu);$("goJiko").addEventListener("click",openJiko);$("goYukyu").addEventListener("click",openYukyu);$("goBuppin").addEventListener("click",openBuppin);$("goTehai").addEventListener("click",openTehai);$("hback").addEventListener("click",showMenu);$("bback").addEventListener("click",showMenu);$("goMochi").addEventListener("click",()=>openDenpyo("mochi"));$("goKounyu").addEventListener("click",()=>openDenpyo("kounyu"));$("yback").addEventListener("click",showMenu);$("dback").addEventListener("click",showMenu);
+$("goWire").addEventListener("click",openWire);$("goKeihi").addEventListener("click",openKeihi);$("goNippo").addEventListener("click",openNippo);$("goKakunin").addEventListener("click",openKakunin);$("goGetsurei").addEventListener("click",openGetsurei);$("goKiju").addEventListener("click",openKiju);$("goChat").addEventListener("click",openChat);$("chback").addEventListener("click",showMenu);$("kjback").addEventListener("click",showMenu);$("mback").addEventListener("click",showMenu);$("tback").addEventListener("click",showMenu);$("kback").addEventListener("click",showMenu);$("goJiko").addEventListener("click",openJiko);$("goYukyu").addEventListener("click",openYukyu);$("goBuppin").addEventListener("click",openBuppin);$("goTehai").addEventListener("click",openTehai);$("hback").addEventListener("click",showMenu);$("bback").addEventListener("click",showMenu);$("goMochi").addEventListener("click",()=>openDenpyo("mochi"));$("goKounyu").addEventListener("click",()=>openDenpyo("kounyu"));$("yback").addEventListener("click",showMenu);$("dback").addEventListener("click",showMenu);
 $("nback").addEventListener("click",showMenu);$("jback").addEventListener("click",showMenu);
 function reload(){location.reload()}
 function login(pin){
   $("pinmsg").textContent="読み込み中…";
   google.script.run.withSuccessHandler(M=>{PIN=pin;lsSet(LS,pin);MASTER=M;$("pinbox").hidden=true;
       let s="";try{s=sessionStorage.getItem("screen")||""}catch(e){}
-      if(s==="nippo")openNippo();else if(s==="jiko")openJiko();else if(s==="kakunin")openKakunin();else if(s==="tenken")openTenken();else if(s==="getsurei")openGetsurei();else if(s==="kiju")openKiju();else if(s==="chat")openChat();else if(s==="yukyu")openYukyu();else if(s==="buppin")openBuppin();else if(s==="tehai")openTehai();else if(s==="wire")openWire();else if(s==="mochi"||s==="kounyu")openDenpyo(s);else if(s==="keihi")openKeihi();else showMenu()})
+      if(s==="nippo")openNippo();else if(s==="jiko")openJiko();else if(s==="kakunin")openKakunin();else if(s==="tenken")openGetsurei();else if(s==="getsurei")openGetsurei();else if(s==="kiju")openKiju();else if(s==="chat")openChat();else if(s==="yukyu")openYukyu();else if(s==="buppin")openBuppin();else if(s==="tehai")openTehai();else if(s==="wire")openWire();else if(s==="mochi"||s==="kounyu")openDenpyo(s);else if(s==="keihi")openKeihi();else showMenu()})
     .withFailureHandler(err=>{$("pinmsg").textContent=err.message||String(err);$("pinbox").hidden=false})
     .getMaster(pin);
 }
